@@ -1,1 +1,3 @@
 gd,geg,Red Travels,4,500.000000
+Country,Source,Destination,PickupPoint,Bus,Seat,Fare,DOJ,ReturnDate
+India,Chennai,Hyderabad,Koyambedu,Blue Travels,5,500,24-08-2025,
