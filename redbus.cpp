@@ -368,11 +368,51 @@ void bookTicket() {
         } while (!validateDate(returnDate));
     }
 
-    // Buses for the country
-    vector<string> buses = BUSES_BY_COUNTRY.count(currentCountry)
-                           ? BUSES_BY_COUNTRY[currentCountry]
-                           : vector<string>{"Global Express"};
-    string bus = chooseFromList(buses, "--- Select Bus Operator ---");
+    // Bus Operators
+    cout << "\n--- Select Bus Operator ---\n";
+    cout << "1. Red Travels\n2. Blue Travels\n3. Green Travels\nEnter choice (1-3): ";
+    int operatorChoice;
+    cin >> operatorChoice;
+
+    // ✅ Show timings based on operator
+    cout << "\n--- Select Bus Timing ---\n";
+    if (operatorChoice == 1) {
+        cout << "1. 06:00 AM\n2. 09:00 AM\n3. 11:30 PM\n";
+    } else if (operatorChoice == 2) {
+        cout << "1. 07:00 AM\n2. 01:00 PM\n3. 10:00 PM\n";
+    } else if (operatorChoice == 3) {
+        cout << "1. 08:30 AM\n2. 03:00 PM\n3. 09:00 PM\n";
+    } else {
+        cout << "Invalid operator!\n";
+        return;
+    }
+
+    int timingChoice;
+    cout << "Enter choice (1-3): ";
+    cin >> timingChoice;
+
+    string timing;
+    if (operatorChoice == 1) {
+        if (timingChoice == 1) timing = "06:00 AM";
+        else if (timingChoice == 2) timing = "09:00 AM";
+        else if (timingChoice == 3) timing = "11:30 PM";
+    } else if (operatorChoice == 2) {
+        if (timingChoice == 1) timing = "07:00 AM";
+        else if (timingChoice == 2) timing = "01:00 PM";
+        else if (timingChoice == 3) timing = "10:00 PM";
+    } else if (operatorChoice == 3) {
+        if (timingChoice == 1) timing = "08:30 AM";
+        else if (timingChoice == 2) timing = "03:00 PM";
+        else if (timingChoice == 3) timing = "09:00 PM";
+    }
+
+    cout << "\nSelected Operator: ";
+    if (operatorChoice == 1) cout << "Red Travels";
+    else if (operatorChoice == 2) cout << "Blue Travels";
+    else cout << "Green Travels";
+
+    cout << "\nSelected Timing: " << timing;
+
 
     // Seats (simple list)
     vector<string> seats = {"1", "2", "3", "4", "5"};
@@ -391,7 +431,8 @@ void bookTicket() {
              << "Country: " << currentCountry
              << " | Route: " << source << " -> " << destination
              << " | Pickup: " << pickupPoint
-             << " | Bus: " << bus
+             << " | Bus: " << ((operatorChoice == 1) ? "Red Travels" : (operatorChoice == 2) ? "Blue Travels" : "Green Travels")
+             << " | Timing: " << timing
              << " | Seat: " << seat
              << " | DOJ: " << date;
         if (returnChoice == "yes") cout << " | Return: " << returnDate;
@@ -400,8 +441,9 @@ void bookTicket() {
         ofstream bookingFile("bookings.csv", ios::app);
         if (bookingFile.tellp() == 0)
             bookingFile << "Country,Source,Destination,PickupPoint,Bus,Seat,Fare,DOJ,ReturnDate\n";
+        string busOperator = (operatorChoice == 1) ? "Red Travels" : (operatorChoice == 2) ? "Blue Travels" : "Green Travels";
         bookingFile << currentCountry << "," << source << "," << destination << ","
-                    << pickupPoint << "," << bus << "," << seat << ","
+                    << pickupPoint << "," << busOperator << "," << seat << ","
                     << fare << "," << date << ",";
         if (returnChoice == "yes") bookingFile << returnDate;
         bookingFile << "\n";
