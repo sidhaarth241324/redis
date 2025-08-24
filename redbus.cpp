@@ -197,6 +197,31 @@ bool processPayment(double amount) {
 }
 
 // --------------------- Auth ---------------------
+
+
+
+
+// ✅ Check if user exists in CSV by phone number
+bool userExists(const string &phone) {
+    ifstream file("users.csv");
+    string line;
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string name, dob, gender, state, storedPhone, email;
+        getline(ss, name, ',');
+        getline(ss, dob, ',');
+        getline(ss, gender, ',');
+        getline(ss, state, ',');
+        getline(ss, storedPhone, ',');
+        getline(ss, email, ',');
+
+        if (storedPhone == phone) {
+            currentUser = name; // Store current user name
+            return true;
+        }
+    }
+    return false;
+}
 void signUp() {
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
     string name, dob, gender, state, phone, email;
@@ -224,6 +249,12 @@ void signUp() {
         if (!validatePhone(phone)) cout << "Invalid phone number! Try again.\n";
     } while (!validatePhone(phone));
 
+    // Check if phone already exists
+    if (userExists(phone)) {
+        cout << "User with this phone number already exists! Please login.\n";
+        return;
+    }
+
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
     do {
         cout << "Enter Email (optional): ";
@@ -241,21 +272,24 @@ void signUp() {
 
     currentUser = name;
 }
-
 void login() {
-    string phone;
+     string phone;
     cout << "\n--- Existing User Login ---\n";
+
     do {
         cout << "Enter Phone Number: ";
         cin >> phone;
         if (!validatePhone(phone)) cout << "Invalid phone number! Try again.\n";
     } while (!validatePhone(phone));
 
-    cout << "OTP Generated: 1234 (Simulated)\nOTP Verified!\n";
-    currentUser = "User";
-    cout << "Login Successful!\n";
+    if (userExists(phone)) {
+        cout << "OTP Generated: 1234 (Simulated)\nOTP Verified!\n";
+        cout << "Login Successful! Welcome back, " << currentUser << ".\n";
+    } else {
+        cout << "User not found! Please sign up first.\n";
+        currentUser = "";
+    }
 }
-
 // --------------------- Country Selection ---------------------
 string selectCountry() {
     vector<string> countries;
@@ -406,13 +440,21 @@ int main() {
     cout << "\nAre you a:\n1. New User\n2. Existing User\nChoice: ";
     cin >> userChoice;
 
-    if (userChoice == 1) {
+   if (userChoice == 1) {
         signUp();
     } else if (userChoice == 2) {
-        login();
+        if (currentUser.empty()) {  // ✅ Replaces !isLoggedIn
+            login();
+        }
     } else {
         cout << "Invalid choice! Exiting...\n";
         return 0;
+    }
+
+    if (!currentUser.empty()) {
+        cout << "\nWelcome to your account dashboard, " << currentUser << "!\n";
+    } else {
+        cout << "\nLogin was not successful.\n";
     }
 
     displayMenu();
