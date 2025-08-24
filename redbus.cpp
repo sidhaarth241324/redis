@@ -286,8 +286,8 @@ void login() {
         cout << "OTP Generated: 1234 (Simulated)\nOTP Verified!\n";
         cout << "Login Successful! Welcome back, " << currentUser << ".\n";
     } else {
-        cout << "User not found! Please sign up first.\n";
-        currentUser = "";
+        cout << "User not found! Redirecting to Sign Up...\n";
+        signUp();  // ✅ Automatically sign up if user not found
     }
 }
 // --------------------- Country Selection ---------------------
@@ -437,25 +437,52 @@ int main() {
     cout << "Get Started...\n";
 
     int userChoice;
-    cout << "\nAre you a:\n1. New User\n2. Existing User\nChoice: ";
-    cin >> userChoice;
+     do {
+        cout << "\nAre you a:\n1. New User\n2. Existing User\nChoice: ";
+        cin >> userChoice;
 
-   if (userChoice == 1) {
-        signUp();
-    } else if (userChoice == 2) {
-        if (currentUser.empty()) {  // ✅ Replaces !isLoggedIn
+        if (userChoice == 1) {
+            signUp();
+        } else if (userChoice == 2) {
             login();
+        } else {
+            cout << "Invalid choice! Try again.\n";
         }
-    } else {
-        cout << "Invalid choice! Exiting...\n";
-        return 0;
-    }
 
-    if (!currentUser.empty()) {
-        cout << "\nWelcome to your account dashboard, " << currentUser << "!\n";
-    } else {
-        cout << "\nLogin was not successful.\n";
-    }
+        if (currentUser.empty()) {
+            cout << "\nLogin not successful. Please try again.\n";
+        }
+
+    } while (currentUser.empty());
+
+    // ✅ Only run main menu after successful login/sign-up
+    cout << "\n===== Main Menu =====\n";
+    int choice;
+    do {
+        cout << "1. Book Ticket\n2. View Booking\n3. Exit\nEnter your choice: ";
+        cin >> choice;
+
+        switch (choice) {
+            case 1:
+                cout << "Booking ticket...\n";
+                bookTicket();
+                break;
+            case 2:
+                cout << "Viewing booking...\n";
+                viewBooking();
+                break;
+            case 3:
+                cout << "Exiting...\n";
+                
+                break;
+            default:
+                cout << "Invalid choice! Try again.\n";
+        }
+
+    } while (choice != 3);
+
+    return 0;
+
 
     displayMenu();
     return 0;
