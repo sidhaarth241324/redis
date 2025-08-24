@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <sstream>  // ✅ Needed for userExists()
 using namespace std;
 
 // --------------------- Forward Declarations ---------------------
@@ -15,6 +16,7 @@ void login();
 void displayMenu();
 void bookTicket();
 void viewBooking();
+void cancelBooking();
 
 bool validateDate(const string &date);
 bool validatePhone(const string &phone);
@@ -30,7 +32,6 @@ bool routeAvailable(const string &country, const string &src, const string &dst)
 
 // --------------------- Simple “DB” In-Memory ---------------------
 static map<string, map<string, vector<string>>> PICKUP_DB = {
-    // Country -> City -> Pickup points
     {"India", {
         {"Chennai",    {"Koyambedu", "Egmore", "Tambaram"}},
         {"Bengaluru",  {"Majestic", "Silk Board", "Electronic City"}},
@@ -56,7 +57,7 @@ static map<string, set<string>> ROUTES_BY_COUNTRY = {
         "Bengaluru->Hyderabad",
         "Chennai->Hyderabad",
         "Mumbai->Bengaluru",
-        "Hyderabad->Chennai"  // a few samples—add more as needed
+        "Hyderabad->Chennai"
     }},
     {"USA", {
         "New York->Boston",
@@ -127,7 +128,6 @@ bool validateDate(const string &date) {
     string dd = date.substr(0, 2);
     string mm = date.substr(3, 2);
     string yyyy = date.substr(6, 4);
-    // quick numeric checks
     for (char c : dd + mm + yyyy) if (!isdigit(c)) return false;
     int day = stoi(dd), month = stoi(mm), year = stoi(yyyy);
     if (year < 1900 || year > 2100) return false;
@@ -142,7 +142,8 @@ bool validateDate(const string &date) {
 }
 
 bool validateUPI(const string &upi) {
-    return upi.find('@') != string::npos && upi.find('@') > 0 && upi.find('@') < upi.size() - 1;
+    size_t at = upi.find('@');
+    return at != string::npos && at > 0 && at < upi.size() - 1;
 }
 
 bool validateCard(const string &card, const string &cvv) {
@@ -198,13 +199,28 @@ bool processPayment(double amount) {
 
 // --------------------- Auth ---------------------
 
-
-
-
 // ✅ Check if user exists in CSV by phone number
 bool userExists(const string &phone) {
     ifstream file("users.csv");
+    if (!file) return false;
     string line;
+
+    // Skip header if present
+    if (getline(file, line)) {
+        if (line.rfind("Name,DOB,Gender,State,Phone,Email", 0) != 0) {
+            // first line wasn't a header; process it
+            stringstream ss(line);
+            string name, dob, gender, state, storedPhone, email;
+            getline(ss, name, ',');
+            getline(ss, dob, ',');
+            getline(ss, gender, ',');
+            getline(ss, state, ',');
+            getline(ss, storedPhone, ',');
+            getline(ss, email, ',');
+            if (storedPhone == phone) { currentUser = name; return true; }
+        }
+    }
+
     while (getline(file, line)) {
         stringstream ss(line);
         string name, dob, gender, state, storedPhone, email;
@@ -214,14 +230,11 @@ bool userExists(const string &phone) {
         getline(ss, state, ',');
         getline(ss, storedPhone, ',');
         getline(ss, email, ',');
-
-        if (storedPhone == phone) {
-            currentUser = name; // Store current user name
-            return true;
-        }
+        if (storedPhone == phone) { currentUser = name; return true; }
     }
     return false;
 }
+
 void signUp() {
     cin.ignore(numeric_limits<streamsize>::max(), '\n');
     string name, dob, gender, state, phone, email;
@@ -265,15 +278,22 @@ void signUp() {
     cout << "\nOTP Generated: 1234 (Simulated)\nOTP Verified!\n";
     cout << "Account Created Successfully!\n";
 
+    // Append to users.csv (write header if file is empty)
+    bool writeHeader = false;
+    {
+        ifstream check("users.csv", ios::binary | ios::ate);
+        writeHeader = !check || check.tellg() == 0;
+    }
     ofstream userFile("users.csv", ios::app);
-    if (userFile.tellp() == 0) userFile << "Name,DOB,Gender,State,Phone,Email\n";
+    if (writeHeader) userFile << "Name,DOB,Gender,State,Phone,Email\n";
     userFile << name << "," << dob << "," << gender << "," << state << "," << phone << "," << email << "\n";
     userFile.close();
 
     currentUser = name;
 }
+
 void login() {
-     string phone;
+    string phone;
     cout << "\n--- Existing User Login ---\n";
 
     do {
@@ -288,8 +308,12 @@ void login() {
     } else {
         cout << "User not found! Redirecting to Sign Up...\n";
         signUp();  // ✅ Automatically sign up if user not found
+        if (currentUser.empty()) {
+            cout << "Sign Up failed. Please try again.\n";
+        }
     }
 }
+
 // --------------------- Country Selection ---------------------
 string selectCountry() {
     vector<string> countries;
@@ -300,23 +324,24 @@ string selectCountry() {
 // --------------------- Menu & Booking ---------------------
 void displayMenu() {
     int choice;
-    do {
-        cout << "\n===== Main Menu =====\n";
-        cout << "1. Book Ticket\n";
-        cout << "2. View Booking\n";
-        cout << "3. Exit\n";
-        cout << "Enter your choice: ";
-        cin >> choice;
+   do {
+    cout << "\n===== Main Menu =====\n";
+    cout << "1. Book Ticket\n";
+    cout << "2. View Booking\n";
+    cout << "3. Cancel Booking\n"; // ✅ Added
+    cout << "4. Exit\n";
+    cout << "Enter your choice: ";
+    cin >> choice;
 
-        switch (choice) {
-            case 1: bookTicket(); break;
-            case 2: viewBooking(); break;
-            case 3: cout << "Thank you for using RedBus!\n"; break;
-            default: cout << "Invalid choice! Try again.\n";
-        }
-    } while (choice != 3);
+    switch (choice) {
+        case 1: bookTicket(); break;
+        case 2: viewBooking(); break;
+        case 3: cancelBooking(); break; // ✅ Added
+        case 4: cout << "Exiting...\n"; break;
+        default: cout << "Invalid choice! Try again.\n";
+    }
+} while (choice != 4);
 }
-
 void bookTicket() {
     // Grab available cities for the chosen country
     auto countryIt = PICKUP_DB.find(currentCountry);
@@ -327,7 +352,7 @@ void bookTicket() {
     const auto &cityMap = countryIt->second;
     vector<string> cities = mapKeys(cityMap);
 
-    // Select source & destination from allowed list (prevents invalid city names)
+    // Select source & destination from allowed list
     string source = chooseFromList(cities, "--- Select Source City ---");
     string destination;
     do {
@@ -373,48 +398,60 @@ void bookTicket() {
     cout << "1. Red Travels\n2. Blue Travels\n3. Green Travels\nEnter choice (1-3): ";
     int operatorChoice;
     cin >> operatorChoice;
-
-    // ✅ Show timings based on operator
-    cout << "\n--- Select Bus Timing ---\n";
-    if (operatorChoice == 1) {
-        cout << "1. 06:00 AM\n2. 09:00 AM\n3. 11:30 PM\n";
-    } else if (operatorChoice == 2) {
-        cout << "1. 07:00 AM\n2. 01:00 PM\n3. 10:00 PM\n";
-    } else if (operatorChoice == 3) {
-        cout << "1. 08:30 AM\n2. 03:00 PM\n3. 09:00 PM\n";
-    } else {
+    if (operatorChoice < 1 || operatorChoice > 3) {
         cout << "Invalid operator!\n";
         return;
     }
 
+    // ✅ Show timings based on operator
+    cout << "\n--- Select Bus Timing ---\n";
+    vector<string> timings;
+    if (operatorChoice == 1)      timings = {"06:00 AM", "09:00 AM", "11:30 PM"};
+    else if (operatorChoice == 2) timings = {"07:00 AM", "01:00 PM", "10:00 PM"};
+    else                          timings = {"08:30 AM", "03:00 PM", "09:00 PM"};
+
+    for (size_t i = 0; i < timings.size(); ++i) {
+        cout << i + 1 << ". " << timings[i] << "\n";
+    }
     int timingChoice;
     cout << "Enter choice (1-3): ";
     cin >> timingChoice;
+    if (timingChoice < 1 || timingChoice > 3) {
+        cout << "Invalid timing choice!\n";
+        return;
+    }
+    string timing = timings[timingChoice - 1];
 
-    string timing;
-    if (operatorChoice == 1) {
-        if (timingChoice == 1) timing = "06:00 AM";
-        else if (timingChoice == 2) timing = "09:00 AM";
-        else if (timingChoice == 3) timing = "11:30 PM";
-    } else if (operatorChoice == 2) {
-        if (timingChoice == 1) timing = "07:00 AM";
-        else if (timingChoice == 2) timing = "01:00 PM";
-        else if (timingChoice == 3) timing = "10:00 PM";
-    } else if (operatorChoice == 3) {
-        if (timingChoice == 1) timing = "08:30 AM";
-        else if (timingChoice == 2) timing = "03:00 PM";
-        else if (timingChoice == 3) timing = "09:00 PM";
+    // 💰 Dynamic fare based on operator + timing
+    double fare = 0.0;
+    if (operatorChoice == 1) { // Red Travels
+        if (timingChoice == 1) fare = 600.00;
+        else if (timingChoice == 2) fare = 700.00;
+        else fare = 750.00;
+    } else if (operatorChoice == 2) { // Blue Travels
+        if (timingChoice == 1) fare = 650.00;
+        else if (timingChoice == 2) fare = 720.00;
+        else fare = 780.00;
+    } else if (operatorChoice == 3) { // Green Travels
+        if (timingChoice == 1) fare = 500.00;
+        else if (timingChoice == 2) fare = 550.00;
+        else fare = 600.00;
     }
 
-    cout << "\nSelected Operator: ";
-    if (operatorChoice == 1) cout << "Red Travels";
-    else if (operatorChoice == 2) cout << "Blue Travels";
-    else cout << "Green Travels";
-
+    cout << "\nSelected Operator: "
+         << ((operatorChoice == 1) ? "Red Travels" : (operatorChoice == 2) ? "Blue Travels" : "Green Travels");
     cout << "\nSelected Timing: " << timing;
+    cout << "\nFare: Rs." << fixed << setprecision(2) << fare;
 
+    char confirm;
+    cout << "\nConfirm booking? (Y/N): ";
+    cin >> confirm;
+    if (confirm != 'Y' && confirm != 'y') {
+        cout << "Booking Cancelled. Returning to Main Menu.\n";
+        return;
+    }
 
-    // Seats (simple list)
+    // Passenger & Seat
     vector<string> seats = {"1", "2", "3", "4", "5"};
     string seat = chooseFromList(seats, "--- Select Seat ---");
 
@@ -423,12 +460,10 @@ void bookTicket() {
     cout << "Enter Passenger Name: ";
     getline(cin, passengerName);
 
-    double fare = 500.00; // demo fare
-    cout << "\nFare: Rs." << fixed << setprecision(2) << fare << "\n";
-
     if (processPayment(fare)) {
         cout << "\nBooking Confirmed!\n"
-             << "Country: " << currentCountry
+             << "User: " << (currentUser.empty() ? passengerName : currentUser)
+             << " | Country: " << currentCountry
              << " | Route: " << source << " -> " << destination
              << " | Pickup: " << pickupPoint
              << " | Bus: " << ((operatorChoice == 1) ? "Red Travels" : (operatorChoice == 2) ? "Blue Travels" : "Green Travels")
@@ -438,13 +473,21 @@ void bookTicket() {
         if (returnChoice == "yes") cout << " | Return: " << returnDate;
         cout << "\n";
 
+        // Append to bookings.csv (write header if empty)
+        bool writeHeader = false;
+        {
+            ifstream check("bookings.csv", ios::binary | ios::ate);
+            writeHeader = !check || check.tellg() == 0;
+        }
         ofstream bookingFile("bookings.csv", ios::app);
-        if (bookingFile.tellp() == 0)
-            bookingFile << "Country,Source,Destination,PickupPoint,Bus,Seat,Fare,DOJ,ReturnDate\n";
+        if (writeHeader) bookingFile << "User,Country,Source,Destination,PickupPoint,Bus,Timing,Seat,Fare,DOJ,ReturnDate\n";
+
         string busOperator = (operatorChoice == 1) ? "Red Travels" : (operatorChoice == 2) ? "Blue Travels" : "Green Travels";
-        bookingFile << currentCountry << "," << source << "," << destination << ","
-                    << pickupPoint << "," << busOperator << "," << seat << ","
-                    << fare << "," << date << ",";
+        bookingFile << (currentUser.empty() ? passengerName : currentUser) << ","
+                    << currentCountry << "," << source << "," << destination << ","
+                    << pickupPoint << "," << busOperator << "," << timing << ","
+                    << seat << "," << fixed << setprecision(2) << fare << ","
+                    << date << ",";
         if (returnChoice == "yes") bookingFile << returnDate;
         bookingFile << "\n";
         bookingFile.close();
@@ -461,10 +504,112 @@ void viewBooking() {
     }
     string line;
     cout << "\n--- Your Bookings ---\n";
+
+    // Read header
+    if (!getline(file, line)) { cout << "No data.\n"; return; }
+
+    bool found = false;
     while (getline(file, line)) {
-        cout << line << "\n";
+        // Simple filter: show lines containing currentUser at start of line
+        if (!currentUser.empty() && line.rfind(currentUser + ",", 0) == 0) {
+            cout << line << "\n";
+            found = true;
+        }
     }
+    if (!found) cout << "No bookings found for " << currentUser << ".\n";
     file.close();
+}
+
+void cancelBooking() {
+    cout << "\n--- Cancel Booking ---\n";
+
+    ifstream bookingFile("bookings.csv");
+    if (!bookingFile.is_open()) {
+        cout << "No bookings found.\n";
+        return;
+    }
+
+    vector<string> lines;
+    string line;
+    bool found = false;
+    int displayIndex = 1; // For user-friendly numbering
+    vector<int> userBookingIndices;
+
+    // Read all lines into vector
+    while (getline(bookingFile, line)) {
+        lines.push_back(line);
+    }
+    bookingFile.close();
+
+    if (lines.size() <= 1) {
+        cout << "No bookings found.\n";
+        return;
+    }
+
+    // Show current user's bookings
+    cout << "\nYour Bookings:\n";
+    for (int i = 1; i < lines.size(); i++) { // Start from 1 to skip header
+        if (lines[i].find(currentUser) != string::npos) {
+            cout << displayIndex << ". " << lines[i] << "\n";
+            userBookingIndices.push_back(i);
+            found = true;
+            displayIndex++;
+        }
+    }
+
+    if (!found) {
+        cout << "No bookings available for cancellation.\n";
+        return;
+    }
+
+    int cancelChoice;
+    cout << "\nEnter booking number to cancel: ";
+    cin >> cancelChoice;
+
+    if (cancelChoice <= 0 || cancelChoice > userBookingIndices.size()) {
+        cout << "Invalid choice!\n";
+        return;
+    }
+
+    int actualIndex = userBookingIndices[cancelChoice - 1];
+    string bookingDetails = lines[actualIndex];
+
+    // Extract fare (last value after last comma)
+    size_t lastComma = bookingDetails.find_last_of(',');
+    double fare = 0.0;
+    if (lastComma != string::npos) {
+        try {
+            fare = stod(bookingDetails.substr(lastComma + 1));
+        } catch (...) {
+            fare = 0.0; // If no fare stored
+        }
+    }
+
+    char confirm;
+    cout << "\nYou selected: " << bookingDetails << "\n";
+    cout << "Refund Policy: 80% refund if cancelled now.\n";
+    if (fare > 0)
+        cout << "Refund Amount: Rs." << (fare * 0.8) << "\n";
+    else
+        cout << "Refund Amount: Unable to calculate (fare missing)\n";
+    cout << "Confirm cancellation? (Y/N): ";
+    cin >> confirm;
+
+    if (confirm == 'Y' || confirm == 'y') {
+        ofstream bookingFileOut("bookings.csv");
+        for (int i = 0; i < lines.size(); i++) {
+            if (i != actualIndex) {
+                bookingFileOut << lines[i] << "\n";
+            }
+        }
+        bookingFileOut.close();
+
+        cout << "Booking cancelled successfully!\n";
+        if (fare > 0)
+            cout << "Refund of Rs." << (fare * 0.8) << " will be processed to your account.\n";
+    } else {
+        cout << "Cancellation aborted.\n";
+    }
 }
 
 // --------------------- Main ---------------------
@@ -479,7 +624,7 @@ int main() {
     cout << "Get Started...\n";
 
     int userChoice;
-     do {
+    do {
         cout << "\nAre you a:\n1. New User\n2. Existing User\nChoice: ";
         cin >> userChoice;
 
@@ -494,38 +639,9 @@ int main() {
         if (currentUser.empty()) {
             cout << "\nLogin not successful. Please try again.\n";
         }
-
     } while (currentUser.empty());
 
     // ✅ Only run main menu after successful login/sign-up
-    cout << "\n===== Main Menu =====\n";
-    int choice;
-    do {
-        cout << "1. Book Ticket\n2. View Booking\n3. Exit\nEnter your choice: ";
-        cin >> choice;
-
-        switch (choice) {
-            case 1:
-                cout << "Booking ticket...\n";
-                bookTicket();
-                break;
-            case 2:
-                cout << "Viewing booking...\n";
-                viewBooking();
-                break;
-            case 3:
-                cout << "Exiting...\n";
-                
-                break;
-            default:
-                cout << "Invalid choice! Try again.\n";
-        }
-
-    } while (choice != 3);
-
-    return 0;
-
-
     displayMenu();
     return 0;
 }
